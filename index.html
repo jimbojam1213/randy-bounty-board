@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Randy's Bounty Board</title>
+<meta name="claude:search" content="A GTA 6 tracker for Randy's Wish List, styled as a neon Vice City bounty board where every wanted car is a WANTED poster. Each poster flips over to show its spawn hotspots, and has photo, map and spawn video links, tappable spawn spots, a heat rating and room for your own screenshots, and gets stamped CLAIMED when delivered. Tracks cash earned and cars remaining.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Kaushan+Script&family=Barlow:wght@500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: night-out swagger, but readable at a glance on a phone
+   IDEA: wanted posters pinned to a Vice City wall under pink and teal neon
+   PICTURE: the board itself, big posters with photo, name, spot and action buttons
+   COLOUR and TYPE: deep violet night, hot pink, teal, sunset gold; Anton + Kaushan Script + Barlow
+   LAYOUT: neon header with tally, sticky search and filters, poster grid, full detail sheet */
+:root{color-scheme:dark;--bg:#100720;--card:#1f0f3a;--card2:#2a1650;--ink:#ffffff;--dim:#cfc0ea;--pink:#ff2e88;--teal:#22f0e0;--gold:#ffc23d;--line:#46297a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:relative;padding:26px max(5vw,16px) 20px;background:radial-gradient(120% 100% at 80% 0%,#4a1160 0%,var(--bg) 65%);overflow:hidden}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--pink),var(--gold),var(--teal))}
+.sun{position:absolute;right:-50px;top:-50px;width:230px;height:230px;border-radius:50%;background:linear-gradient(#ffc23d,#ff2e88);opacity:.25;-webkit-mask:repeating-linear-gradient(180deg,#000 0 16px,transparent 16px 24px)}
+.wrap{max-width:1240px;margin:0 auto;position:relative}
+.brand{font-family:"Kaushan Script",cursive;font-size:clamp(22px,5vw,28px);color:var(--teal);text-shadow:0 0 12px rgba(34,240,224,.6);line-height:1}
+h1{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:clamp(40px,10vw,64px);line-height:1;margin:6px 0 16px;color:#fff;text-shadow:0 0 6px var(--pink),0 0 24px var(--pink)}
+.tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:680px}
+.stat{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{display:block;font-family:Anton,sans-serif;font-weight:400;font-size:clamp(24px,7vw,34px);line-height:1.1;white-space:nowrap}
+.stat span{font-size:14px;color:var(--dim)}
+.cash b{color:var(--gold)}.wide{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.wide b{color:var(--teal)}
+.bar{height:8px;border-radius:8px;background:rgba(255,255,255,.1);margin-top:12px;max-width:680px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pink),var(--gold));transition:width .5s}
+</style>
+<header class="top"><div class="sun"></div><div class="wrap">
+  <div class="brand">Leonida Auto World</div>
+  <h1>Randy's Bounty Board</h1>
+  <div class="tally">
+    <div class="stat"><b id="sClaimed">0/22</b><span>Claimed</span></div>
+    <div class="stat cash"><b id="sCash">$0</b><span>Cash earned</span></div>
+    <div class="stat"><b id="sLeft">22</b><span>Still wanted</span></div>
+    <div class="stat wide"><b id="sPot">$0</b><span id="sPotL">Known base pay left on the board</span></div>
+  </div>
+  <div class="bar"><i id="sBar"></i></div>
+</div></header>
+
+<style>
+.ctrl{position:sticky;top:0;z-index:5;background:rgba(16,7,32,.95);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.ctrl .wrap{display:flex;flex-direction:column;gap:10px}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.search svg{width:20px;height:20px;flex:none;stroke:var(--dim)}
+.search input{flex:1;min-height:46px;background:transparent;border:0;outline:0;font-size:17px}
+.search input::placeholder{color:#9584b8}
+.pills{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.pill{flex:none;min-height:42px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:15px}
+.pill[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#fff}
+.brief{max-width:1240px;margin:16px auto 0;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.briefwrap{padding:0 max(5vw,16px)}
+.brief summary{padding:14px 16px;font-weight:800;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px}
+.brief summary::after{content:"+";color:var(--teal);font-size:22px;line-height:1}
+.brief[open] summary::after{content:"\2212"}
+.brief ul{margin:0;padding:0 16px 10px 34px;color:var(--dim)}
+.brief li{margin:7px 0}.brief li b{color:var(--ink)}
+.guides{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 16px}
+.guides a{font-size:14px;font-weight:700;text-decoration:none;padding:8px 12px;border-radius:99px;border:1px solid var(--teal);color:var(--teal)}
+</style>
+<nav class="ctrl" aria-label="Search and filter"><div class="wrap">
+  <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="Search a car or area, e.g. Banshee, Capri" aria-label="Search bounties"></label>
+  <div class="pills">
+    <button class="pill" data-f="all" aria-pressed="true">All</button>
+    <button class="pill" data-f="open" aria-pressed="false">Still wanted</button>
+    <button class="pill" data-f="done" aria-pressed="false">Claimed</button>
+    <button class="pill" data-f="p2" aria-pressed="false">Part 2</button>
+    <button class="pill" data-f="easy" aria-pressed="false">Easy first</button>
+  </div>
+</div></nav>
+<div class="briefwrap"><details class="brief">
+  <summary>Randy's briefing: how it works</summary>
+  <ul>
+    <li><b>Unlock:</b> finish the Chapter 3 mission Clonin' Keys, Makin' GS. You get the Key Cloner and the first batch.</li>
+    <li><b>Part 2:</b> deliver the first batch and Randy texts about cars 18 to 22. Each needs his call first.</li>
+    <li><b>Drop-off:</b> Leonida Auto World in Balsero, the RK icon in western Vice City.</li>
+    <li><b>Pay:</b> roughly the car's value minus damage, plus up to $10,000 for a perfect car. Scan with WAiNK first.</li>
+    <li><b>Clean delivery:</b> repair at the gas station across from Randy's. The bonus beats the repair cost.</li>
+    <li><b>Car missing?</b> Save and reload.</li>
+    <li><b>Trackers:</b> advanced trackers call the cops if you slow down. Signal dies near Balsero.</li>
+    <li><b>Finish reward:</b> the Delivery Day job pays $25,000, plus Raul's Tempesta, a free Balsero garage and the Supply &amp; Demand trophy.</li>
+    <li><b>Pay amounts:</b> base pay figures come from Neon Lights Media and GTA Boss. The Neon, Carbonizzare, Cypher, Mamba GT and Thrax aren't confirmed yet.</li>
+    <li><b>Best farm spot:</b> Ocean View Poolside Bar in Ocean Beach. Most Part 1 cars show up there.</li>
+  </ul>
+  <div class="guides">
+    <a href="https://alcasthq.com/?p=89035" target="_blank" rel="noopener">AlcastHQ full guide</a>
+    <a href="https://www.videogameschronicle.com/guide/gta-6-randys-wish-list-car-locations/" target="_blank" rel="noopener">VGC location pics</a>
+    <a href="https://www.gamesradar.com/games/grand-theft-auto/gta-6-randy-cars/" target="_blank" rel="noopener">GamesRadar map</a>
+  </div>
+</details></div>
+
+<style>
+.board{padding:20px max(5vw,16px) 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:24px 20px;max-width:1240px;margin:0 auto}
+.poster{position:relative;border-radius:10px;background:linear-gradient(175deg,var(--card2),var(--card) 55%);border:2px solid var(--pink);box-shadow:0 0 18px rgba(255,46,136,.25),0 12px 26px rgba(0,0,0,.5);overflow:hidden;display:flex;flex-direction:column}
+@media(min-width:700px){.poster{transform:rotate(var(--r))}.poster:hover{transform:none}}
+.poster.done{border-color:var(--teal);box-shadow:0 0 18px rgba(34,240,224,.2)}
+.head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px 6px}
+.wanted{font-family:Anton,sans-serif;font-size:32px;line-height:1;color:var(--pink);text-shadow:0 0 10px rgba(255,46,136,.6)}
+.done .wanted{color:var(--teal);text-shadow:none}
+.no{font-size:14px;color:var(--dim);text-align:right;line-height:1.25}
+.tag{display:inline-block;font-size:13px;font-weight:800;padding:2px 9px;border-radius:99px;background:var(--teal);color:#05211e}
+.shot{position:relative;margin:0 14px;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#0a0416;border:1px solid var(--line);display:grid;place-items:center;cursor:pointer}
+.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shot svg{width:78%;height:auto}
+.shot .hint{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:13px;color:var(--dim)}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.name{font-family:Anton,sans-serif;font-size:30px;line-height:1.05;margin:0}
+.make{font-size:16px;color:var(--teal);font-weight:800;margin-top:-4px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.heat{display:flex;gap:3px;align-items:center}
+.heat i{width:16px;height:19px;background:rgba(255,255,255,.15);clip-path:polygon(50% 0,80% 40%,70% 30%,100% 70%,75% 100%,25% 100%,0 70%,30% 30%,20% 40%)}
+.heat i.on{background:linear-gradient(var(--gold),var(--pink))}
+.heat small{font-size:13px;color:var(--dim);margin-left:6px}
+.reward{text-align:right;line-height:1.1}.reward small{display:block;font-size:12px;color:var(--dim)}.reward b{font-family:Anton,sans-serif;font-weight:400;font-size:22px;color:var(--gold);white-space:nowrap}
+.spot{display:block;text-decoration:none;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.35}
+.spot small{display:block;font-size:13px;color:var(--teal);font-weight:800;margin-bottom:2px}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:auto;padding-top:4px}
+.act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:14px;font-weight:800;text-decoration:none;text-align:center}
+.act svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+.act.main{background:var(--pink);border-color:var(--pink);color:#fff}
+.done .act.main{background:var(--teal);border-color:var(--teal);color:#05211e}
+.stamp{position:absolute;top:56px;left:50%;transform:translateX(-50%) rotate(-12deg);font-family:Anton,sans-serif;font-size:46px;line-height:1;padding:4px 14px;color:var(--teal);border:4px solid var(--teal);border-radius:8px;background:rgba(10,4,22,.75);text-shadow:0 0 12px var(--teal);pointer-events:none;animation:slam .35s ease-out}
+@keyframes slam{from{transform:translateX(-50%) rotate(-12deg) scale(1.8);opacity:0}}
+.flip{perspective:1400px;display:flex}
+.inner{position:relative;flex:1;display:grid;transition:transform .55s cubic-bezier(.3,.7,.3,1);transform-style:preserve-3d}
+.flip.flipped .inner{transform:rotateY(180deg)}
+.inner>.poster{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.inner>.back{transform:rotateY(180deg);border-color:var(--teal);box-shadow:0 0 18px rgba(34,240,224,.3);overflow-y:auto}
+@media(min-width:700px){.flip .poster{transform:none}.flip{transform:rotate(var(--r))}.inner>.back{transform:rotateY(180deg)}}
+.back .wanted{color:var(--teal);text-shadow:0 0 10px rgba(34,240,224,.6)}
+.hot{display:flex;flex-direction:column;gap:8px}
+.hot a{display:flex;gap:10px;align-items:center;text-decoration:none;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.3}
+.lvl{flex:none;font-family:Anton,sans-serif;font-size:13px;padding:3px 8px;border-radius:6px;background:var(--line)}
+.lvl.h{background:var(--pink);color:#fff}.lvl.w{background:var(--gold);color:#2a1600}
+.mini{max-height:150px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.mini img{width:100%;display:block}
+.flipbtn{border:1px dashed var(--teal);color:var(--teal);background:transparent;min-height:44px;border-radius:10px;font-weight:800;font-size:15px}
+.empty{grid-column:1/-1;text-align:center;color:var(--dim);padding:40px 0;font-size:18px}
+</style>
+<main class="board" id="board"></main>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(5,2,12,.75);z-index:10;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-height:94vh;overflow:auto;background:var(--card);border-top:3px solid var(--pink);border-radius:20px 20px 0 0;padding:18px max(5vw,16px) calc(28px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .28s ease-out;max-width:760px;margin:0 auto}
+.open .scrim{display:block}.open .sheet{transform:none}.open{overflow:hidden}
+.sh-top{display:flex;justify-content:space-between;align-items:start;gap:12px}
+.x{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card2);font-size:26px;line-height:1;flex:none}
+.sheet h2{font-family:Anton,sans-serif;font-weight:400;font-size:clamp(34px,8vw,46px);line-height:1.05;margin:0}
+.sheet .make{margin:2px 0 6px}
+.links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.links .act{min-height:60px;font-size:15px}
+.sec{margin:18px 0}
+.sec h3{margin:0 0 8px;font-size:15px;color:var(--pink);font-weight:800}
+.spots{display:flex;flex-direction:column;gap:8px}
+.spots .spot{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.spots .spot span{flex:1}
+.spots .go2{flex:none;font-size:13px;font-weight:800;color:var(--teal);white-space:nowrap}
+.intel{background:rgba(255,194,61,.1);border-left:4px solid var(--gold);padding:10px 12px;border-radius:0 10px 10px 0;margin:0}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.slot{position:relative;aspect-ratio:4/3;border-radius:10px;border:2px dashed var(--line);background:#0a0416;display:grid;place-items:center;overflow:hidden;cursor:pointer;color:var(--dim);font-size:14px;text-align:center;line-height:1.2}
+.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.slot input{position:absolute;width:1px;height:1px;opacity:0}
+.slot .del{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.75);font-size:18px;z-index:2}
+.heat-row{display:flex;gap:4px}
+.heat-row button{width:48px;height:48px;border:0;background:transparent;padding:0;display:grid;place-items:center}
+.heat-row button i{width:24px;height:28px;background:rgba(255,255,255,.15);clip-path:polygon(50% 0,80% 40%,70% 30%,100% 70%,75% 100%,25% 100%,0 70%,30% 30%,20% 40%)}
+.heat-row button.on i{background:linear-gradient(var(--gold),var(--pink))}
+.claim{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px;border-radius:14px;background:rgba(255,194,61,.08);border:1px solid rgba(255,194,61,.4)}
+.claim label{font-weight:800;flex:1 1 100%}
+.money{display:flex;align-items:center;flex:1 1 160px;background:#0a0416;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:18px}
+.money input{width:100%;min-height:50px;font-size:18px;background:transparent;border:0;outline:0}
+.go{min-height:50px;padding:0 20px;border:0;border-radius:10px;font-weight:800;font-size:16px;background:var(--teal);color:#05211e;flex:1 1 150px}
+.go.undo{background:transparent;color:var(--teal);border:1px solid var(--teal)}
+</style>
+<div id="modal"><div class="scrim" id="scrim"></div><section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="dName"></section></div>
+
+<style>
+.foot{padding:24px max(5vw,16px) 40px;color:var(--dim);font-size:14px;text-align:center;border-top:1px solid var(--line)}
+.foot button{background:transparent;border:1px solid var(--line);border-radius:99px;min-height:42px;padding:0 16px;margin-top:10px;font-size:14px}
+</style>
+<footer class="foot">
+  Spots from AlcastHQ's 22-car guide. Spawns move around, trust your in-game tracker.<br>
+  Photo and video buttons open Google Images and YouTube. Your screenshots and progress save on this device only.<br>
+  <button id="reset">Reset all progress</button>
+</footer>
+
+<script>
+{
+const CARS=[
+{n:"Zorrusso",v:21250,bn:10000,m:"Granforma",k:"sport",h:1,w:"Hathaway Apartments garage, Ocean Beach (story mission)",b:["Ocean View Poolside Bar, Ocean Beach"],t:"You deliver this one during Clonin' Keys, Makin' GS, so tick it off once the mission's done."},
+{n:"Vitello",gm:"pegassi-vitello-110",v:17150,m:"Pegassi",k:"sport",h:2,w:"Ocean View Poolside Bar, Ocean Beach",b:["Villa garage off Flamingo Parkway, Waning Sands"]},
+{n:"Tempesta",v:16300,m:"Pegassi",k:"sport",h:2,w:"Ocean View Poolside Bar, Ocean Beach",b:["Tow-truck event on NE 3rd St, around 1 PM"],t:"Keep the Mojito Tempesta for yourself, deliver a regular one."},
+{n:"Furia",gm:"piccia-furia",v:20200,m:"Piccia",k:"sport",h:2,w:"Ocean View Poolside Bar, Ocean Beach",b:["Waterfront mansion garage, Palladia Ln, Peacock Estates (get in over the hedge by the water)"]},
+{n:"Paragon",v:14755,m:"Ascot",k:"sport",h:2,w:"Ocean View Poolside Bar, Ocean Beach",b:["Outside The Banana Hole, Shore Dr, around 6 PM","House by the runway, Chateau Cellerica"]},
+{n:"Itali RSX",gm:"grotti-itali-rsx",v:16600,m:"Grotti",k:"sport",h:3,w:"Ocean View Poolside Bar, Ocean Beach",b:["House garage, Vespucci Island"],t:"Fragile. Drive it like you're delivering pizza."},
+{n:"Jubilee",v:15650,m:"Buckingham",k:"suv",h:3,w:"Ocean View Poolside Bar, Ocean Beach",b:["Inside Status Auto Imports, Bayside"],t:"Roll out of the showroom slowly, every scratch costs money."},
+{n:"Dubsta",gm:"benefactor-dubsta",v:5650,m:"Benefactor",k:"suv",h:1,w:"Ocean View Poolside Bar, Ocean Beach",b:["Outside Status Auto Imports, Bayside (two parked, same trip as the Jubilee)"],t:"Lowest payout on the list."},
+{n:"Baller ST-D",gm:"gallivanter-baller-st-d",v:20200,m:"Gallivanter",k:"suv",h:2,w:"Ocean View Poolside Bar, Ocean Beach",b:["Gallivanter dealer, Southside","Driveways in Capri"],t:"Scan it first, the regular Baller looks almost the same."},
+{n:"Neon",m:"Pfister",k:"sport",h:2,w:"Ocean View Poolside Bar, Ocean Beach",b:["Driveways of expensive houses, Capri"]},
+{n:"Gauntlet Hellfire",v:9200,m:"Bravado",k:"muscle",h:2,w:"Parking lot south of the park, Ocean Beach (near Aural Expert)",b:["M7 junkyard, Hamlet (gang-guarded, safe code 7777)"]},
+{n:"Carbonizzare",m:"Grotti",k:"sport",h:2,w:"Parking lot south of the park, Ocean Beach (same lot as the Hellfire)",b:["North Capri car parks"],t:"Missing? Save and reload."},
+{n:"Toros",gm:"pegassi-toros-072",v:13250,m:"Pegassi",k:"suv",h:3,w:"Fig St car park, 2nd or 3rd floor, Ocean Beach",b:["Outside Pegassi Residences, Tequesta Retreat, around 6:30 PM (guarded)"],t:"Slow and wide, stick to big roads."},
+{n:"'96 Infernus",v:15600,m:"Pegassi",k:"sport",h:2,w:"Outside a building in north-west Starfish Island (easiest)",b:["Crosstown Police Station car park, 7th floor (hard mode)"],t:"Keep the Gold Rope Infernus for yourself."},
+{n:"Growler",v:12100,m:"Pfister",k:"sport",h:1,w:"Outside a car dealer, Southside",b:["Fig St car park, around 5 PM","Shore Dr beachfront"],t:"No guards, easy money."},
+{n:"Banshee",v:3150,m:"Bravado",k:"sport",h:3,w:"Inside Sunrise Premium Autos, Southside (drive out through the glass)",b:["Outside Sweetbay Inn, Capri, around 3 AM"],t:"Delivering it pops the Capital Offense trophy."},
+{n:"Jugular",v:9650,m:"Ocelot",k:"sedan",h:2,w:"Inside a garage in Belville",b:["Outside BITE, Atlantic Ave"],t:"It's a four-door sedan, scan to confirm the model."},
+{n:"Windsor Drop",gm:"buckingham-windsor-drop",v:7100,m:"Buckingham",k:"sedan",h:2,p2:1,w:"Hotel driveway near Ocean Beach",b:["Driveways of big houses, Capri"],t:"Randy calls first. Scan to confirm the model."},
+{n:"'64 Mamba GT",m:"Declasse",k:"muscle",h:5,p2:1,w:"Guarded mansion in Leaf Links (side mission ¡Dale Mamba!)",b:[],t:"Key Cloner won't work. Snap Gun the doors and grab the key from the bowl in the main house. Delivering it later unlocks advanced tracker registration at Pay 'n' Spray after the Chapter 4 promo shoot."},
+{n:"Coquette D10",v:8500,bn:5000,m:"Invetero",k:"sport",h:3,p2:1,w:"Western docks, Waxman Island (Randy's call marks it)",b:[]},
+{n:"Cypher",m:"Ubermacht",k:"sport",h:2,p2:1,w:"Outside the Ubermacht dealership, Southside",b:["Outside Cirque de Cuisine, Shore Dr"],t:"Lot empty? Save and reload."},
+{n:"Thrax",m:"Truffade",k:"sport",h:4,p2:1,w:"Car park behind the Dalton Island Club (ferry from Waxman Island)",b:[],t:"The final bounty. Keep Andrew Node's Thrax, deliver a regular one."}
+];
+CARS.forEach((c,i)=>{c.id="c"+(i+1);c.i=i});
+const KEY="randyBounty.v1";
+let st={};try{st=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const S=id=>st[id]||(st[id]={});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>"$"+Math.round(n||0).toLocaleString("en-US");
+const $=id=>document.getElementById(id);
+const full=c=>c.m+" "+c.n;
+const enc=s=>encodeURIComponent(s.replace(/[()']/g,""));
+const place=s=>s.split(/ \(|,? around /)[0];
+const L={
+ pics:c=>"https://www.google.com/search?tbm=isch&q="+enc("GTA 6 "+full(c)),
+ vid:c=>"https://www.youtube.com/results?search_query="+enc("GTA 6 "+full(c)+" location Randy's wish list"),
+ spot:(c,s)=>"https://www.youtube.com/results?search_query="+enc("GTA 6 "+full(c)+" "+place(s)),
+ live:c=>c.gm?"https://www.gtaboss.gg/gta-6/map/vehicle-spawns-"+c.gm:"https://www.gtaboss.gg/gta-6/map",
+ mapPics:c=>"https://www.google.com/search?tbm=isch&q="+enc("GTA 6 "+full(c)+" location map"),
+ map:(c,s)=>"https://www.google.com/search?q="+enc("GTA 6 "+full(c)+" "+place(s)+" location")
+};
+const IC={
+ pic:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 8"/></svg>',
+ vid:'<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>',
+ pin:'<svg viewBox="0 0 24 24"><path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+ ok:'<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>'
+};
+
+/* your screenshots: IndexedDB with memory fallback */
+const mem={};let db=null;
+const dbReady=new Promise(res=>{try{const r=indexedDB.open("randyPhotos",1);r.onupgradeneeded=()=>r.result.createObjectStore("p");r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>res()}catch(e){res()}});
+const pPut=(k,v)=>{mem[k]=v;if(db)try{db.transaction("p","readwrite").objectStore("p").put(v,k)}catch(e){}};
+const pDel=k=>{delete mem[k];if(db)try{db.transaction("p","readwrite").objectStore("p").delete(k)}catch(e){}};
+const pLoadAll=()=>new Promise(res=>{if(!db)return res();try{const q=db.transaction("p").objectStore("p").openCursor();q.onsuccess=()=>{const c=q.result;if(c){mem[c.key]=c.value;c.continue()}else res()};q.onerror=()=>res()}catch(e){res()}});
+const shrink=f=>new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const s=Math.min(1,1000/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=im.width*s;cv.height=im.height*s;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL("image/jpeg",.8))};im.onerror=rej;im.src=u});
+
+const SIL={
+sport:'<path d="M14 62c2-9 10-13 22-15l24-12c10-4 26-5 40-3l26 13c14 1 30 4 38 9 4 3 5 7 4 10l-4 3H18z"/>',
+suv:'<path d="M14 64V48c0-5 4-8 10-9l16-17c3-3 8-4 12-4h52c6 0 10 2 13 6l12 15c12 1 24 3 30 8 3 3 4 7 3 13l-3 4H16z"/>',
+sedan:'<path d="M12 62c0-7 5-11 14-12l22-14c6-4 14-5 22-5h36c8 0 15 2 21 7l12 10c14 1 26 4 30 9 2 3 2 6 1 9l-3 2H16z"/>',
+muscle:'<path d="M10 62c0-6 4-10 12-11l26-4 18-13c4-2 9-3 14-3h34c7 0 12 2 16 6l10 10c18 1 30 3 34 8 2 3 2 6 1 9l-3 2H14z"/>'};
+const sil=k=>`<svg viewBox="0 0 190 80" aria-hidden="true"><defs><linearGradient id="g${k}" x1="0" x2="1"><stop offset="0" stop-color="#ff2e88" stop-opacity=".6"/><stop offset="1" stop-color="#22f0e0" stop-opacity=".6"/></linearGradient></defs><g fill="url(#g${k})">${SIL[k]}</g><g fill="#0a0416" stroke="#46297a" stroke-width="4"><circle cx="48" cy="64" r="11"/><circle cx="146" cy="64" r="11"/></g><text x="95" y="44" text-anchor="middle" font-family="Anton,sans-serif" font-size="26" fill="#fff" opacity=".9">?</text></svg>`;
+const flames=n=>[1,2,3,4,5].map(i=>`<i class="${i<=n?"on":""}"></i>`).join("");
+const heatOf=c=>S(c.id).h||c.h;
+const heatWord=n=>["","Easy","Chill","Careful","Hot","Max heat"][n];
+const firstPhoto=c=>[0,1,2].map(j=>mem[c.id+"-"+j]).find(Boolean);
+const num=c=>String(c.i+1).padStart(2,"0");
+const tilt=i=>[-1.2,.9,-.5,1.3,-.8,.6][i%6]+"deg";
+const ext='target="_blank" rel="noopener"';
+
+let filter="all",query="",cur=null;
+const flipped=new Set();
+const back=c=>{const s=S(c.id),ph=[0,1,2].map(j=>mem[c.id+"-"+j]).filter(Boolean)[1]||firstPhoto(c);
+ const spots=[{l:"HOT",k:"h",t:c.w},...c.b.map(t=>({l:"WARM",k:"w",t}))];
+ return `<article class="poster back${s.d?" done":""}" aria-hidden="${!flipped.has(c.id)}">
+<div class="head"><div class="wanted">HOTSPOTS</div><div class="no">Bounty #${num(c)}<br>${esc(c.n)}</div></div>
+<div class="body">
+<div class="hot">${spots.map(x=>`<a href="${L.spot(c,x.t)}" ${ext}><span class="lvl ${x.k}">${x.l}</span><span>${esc(x.t)}</span></a>`).join("")}</div>
+${c.p2?'<p class="intel" style="margin:0">Part 2: Randy has to call you first.</p>':""}
+${ph?`<div class="mini"><img src="${ph}" alt="Your saved screenshot"></div>`:""}
+<div class="acts" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+<a class="act main" href="${L.live(c)}" ${ext}>${IC.pin}${c.gm?"Live spawn map":"Interactive map"}</a>
+<a class="act" href="${L.mapPics(c)}" ${ext}>${IC.pic}Map pics</a>
+</div>
+<button class="flipbtn" data-flip="${c.id}">‹ Flip back</button>
+</div></article>`};
+function visible(){
+  const q=query.trim().toLowerCase();
+  let list=CARS.filter(c=>{const s=S(c.id);
+    if(filter==="open"&&s.d)return false;if(filter==="done"&&!s.d)return false;if(filter==="p2"&&!c.p2)return false;if(filter==="easy"&&s.d)return false;
+    return !q||[c.n,c.m,c.w,...c.b].join(" ").toLowerCase().includes(q)});
+  if(filter==="easy")list=list.slice().sort((a,b)=>heatOf(a)-heatOf(b)||a.i-b.i);
+  return list;
+}
+function render(){
+  const list=visible();
+  $("board").innerHTML=list.length?list.map(c=>{const s=S(c.id),ph=firstPhoto(c),h=heatOf(c);return `<div class="flip${flipped.has(c.id)?" flipped":""}" style="--r:${tilt(c.i)}"><div class="inner"><article class="poster${s.d?" done":""}" aria-hidden="${flipped.has(c.id)}">
+<div class="head"><div class="wanted">${s.d?"BUSTED":"WANTED"}</div><div class="no">Bounty #${num(c)}<br>${c.p2?'<span class="tag">Part 2</span>':"Part 1"}</div></div>
+<div class="shot" data-flip="${c.id}" role="button" tabindex="0" aria-label="Flip ${esc(full(c))} for hotspots">${ph?`<img src="${ph}" alt="Your screenshot of the ${esc(c.n)}">`:sil(c.k)+'<span class="hint">Tap to flip for hotspots</span>'}</div>
+${s.d?'<div class="stamp">CLAIMED</div>':""}
+<div class="body">
+<div><h2 class="name">${esc(c.n)}</h2><div class="make">${esc(c.m)}</div></div>
+<div class="row"><div class="heat" title="Heat ${h}/5">${flames(h)}<small>${heatWord(h)}</small></div><div class="reward">${s.d?`<small>Paid</small><b>${money(s.p)}</b>`:c.v?`<small>Base pay</small><b>${money(c.v)}</b>`:'<small>Base pay</small><b>Unknown</b>'}</div></div>
+<a class="spot" href="${L.spot(c,c.w)}" ${ext}><small>MAIN SPOT · tap for video</small>${esc(c.w)}</a>
+<div class="acts">
+<a class="act" href="${L.pics(c)}" ${ext}>${IC.pic}Photos</a>
+<a class="act" href="${L.vid(c)}" ${ext}>${IC.vid}Video</a>
+<button class="act main" data-open="${c.id}">${s.d?IC.ok:IC.pin}${s.d?"Claimed":"Details"}</button>
+</div><button class="flipbtn" data-flip="${c.id}">Flip for hotspots ›</button></div></article>${back(c)}</div></div>`}).join(""):`<p class="empty">${filter==="done"?"Nothing claimed yet. Go steal something.":query?"No bounty matches that.":"Board's clear. Randy owes you a drink."}</p>`;
+  const done=CARS.filter(c=>S(c.id).d),cash=done.reduce((a,c)=>a+(+S(c.id).p||0),0);
+  $("sClaimed").textContent=done.length+"/"+CARS.length;$("sCash").textContent=money(cash);$("sLeft").textContent=CARS.length-done.length;const pot=CARS.filter(c=>!S(c.id).d).reduce((a,c)=>a+(c.v||0),0);$("sPot").textContent=money(pot);$("sPotL").textContent="known base pay left on the board, plus clean bonuses and the $25,000 finale";$("sBar").style.width=(done.length/CARS.length*100)+"%";
+}
+function openSheet(id){
+  cur=CARS.find(c=>c.id===id);if(!cur)return;const c=cur,s=S(c.id),h=heatOf(c);
+  const spots=[{l:"Main spot",t:c.w},...c.b.map((t,j)=>({l:"Backup "+(j+1),t}))];
+  $("sheet").innerHTML=`<div class="sh-top"><div><div class="no" style="text-align:left">Bounty #${num(c)} ${c.p2?'· <span class="tag">Part 2 · Randy calls first</span>':""}</div><h2 id="dName">${esc(c.n)}</h2><div class="make">${esc(c.m)}</div></div><button class="x" id="close" aria-label="Close">×</button></div>
+<div class="links">
+<a class="act" href="${L.pics(c)}" ${ext}>${IC.pic}See photos</a>
+<a class="act" href="${L.vid(c)}" ${ext}>${IC.vid}Spawn videos</a>
+<a class="act" href="${L.live(c)}" ${ext}>${IC.pin}${c.gm?"Live spawn map":"Interactive map"}</a>
+<a class="act" href="${L.mapPics(c)}" ${ext}>${IC.pic}Map pics</a>
+</div>
+<div class="sec"><h3>Spawn spots · tap one to see it</h3><div class="spots">${spots.map(x=>`<a class="spot" href="${L.spot(c,x.t)}" ${ext}><span><small>${x.l.toUpperCase()}</small>${esc(x.t)}</span><span class="go2">Video ›</span></a>`).join("")}
+<a class="spot" href="${L.map(c,c.w)}" ${ext}><span><small>MAP SCREENSHOTS</small>Search guides for map pics of this spot</span><span class="go2">Open ›</span></a></div></div>
+<div class="sec"><h3>Payout</h3><p class="intel">${c.v?`Base pay ${money(c.v)}${c.bn?` plus a ${money(c.bn)} bonus if it's clean`:" plus a clean-condition bonus"}. Damage comes off the top.`:"Exact pay not confirmed yet. Randy pays the car's WAiNK value minus damage, plus a clean bonus. Scan it to see."}</p></div>
+${c.t?`<div class="sec"><h3>Intel</h3><p class="intel">${esc(c.t)}</p></div>`:""}
+<div class="sec"><h3>Your screenshots</h3><div class="shots">${[0,1,2].map(j=>{const p=mem[c.id+"-"+j];return `<label class="slot">${p?`<img src="${p}" alt="Your screenshot ${j+1}"><button class="del" data-del="${j}" aria-label="Remove photo ${j+1}">×</button>`:`<span>+ Add<br>photo ${j+1}</span>`}<input type="file" accept="image/*" data-slot="${j}"></label>`}).join("")}</div></div>
+<div class="sec"><h3>Heat rating: ${heatWord(h)}</h3><div class="heat-row">${[1,2,3,4,5].map(n=>`<button data-h="${n}" class="${n<=h?"on":""}" aria-label="Heat ${n}"><i></i></button>`).join("")}</div></div>
+<div class="claim">${s.d?`<label>Claimed for ${money(s.p)}</label><button class="go undo" id="unclaim">Undo claim</button>`:`<label for="pay">Delivered it? What did Randy pay?</label><div class="money">$<input id="pay" inputmode="numeric" placeholder="e.g. 20000" value="${c.v?c.v+(c.bn||0):""}"></div><button class="go" id="doClaim">Stamp it CLAIMED</button>`}</div>`;
+  document.body.classList.add("open");$("sheet").scrollTop=0;
+}
+const closeSheet=()=>{document.body.classList.remove("open");cur=null};
+
+const doFlip=id=>{flipped.has(id)?flipped.delete(id):flipped.add(id);const el=[...document.querySelectorAll(".flip")].find(f=>f.querySelector(`[data-flip="${id}"]`));if(!el)return render();el.classList.toggle("flipped",flipped.has(id));el.querySelectorAll(".inner>.poster").forEach(p=>p.setAttribute("aria-hidden",p.classList.contains("back")!==flipped.has(id)))};
+$("board").addEventListener("click",e=>{const f=e.target.closest("[data-flip]");if(f)return doFlip(f.dataset.flip);const o=e.target.closest("[data-open]");if(o)openSheet(o.dataset.open)});
+$("board").addEventListener("keydown",e=>{const o=e.target.closest(".shot[data-flip]");if(o&&(e.key==="Enter"||e.key===" ")){e.preventDefault();doFlip(o.dataset.flip)}});
+document.querySelectorAll(".pill").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.f;document.querySelectorAll(".pill").forEach(x=>x.setAttribute("aria-pressed",x===b));render()}));
+$("q").addEventListener("input",e=>{query=e.target.value;render()});
+$("scrim").addEventListener("click",closeSheet);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+$("sheet").addEventListener("click",e=>{
+  if(!cur)return;const s=S(cur.id);
+  if(e.target.closest("#close"))return closeSheet();
+  const h=e.target.closest("[data-h]");if(h){s.h=+h.dataset.h;save();render();return openSheet(cur.id)}
+  const d=e.target.closest("[data-del]");if(d){e.preventDefault();pDel(cur.id+"-"+d.dataset.del);render();return openSheet(cur.id)}
+  if(e.target.closest("#doClaim")){const v=parseFloat(($("pay").value||"").replace(/[^\d.]/g,""))||0;s.d=1;s.p=v;save();render();return closeSheet()}
+  if(e.target.closest("#unclaim")){s.d=0;s.p=0;save();render();return openSheet(cur.id)}
+});
+$("sheet").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="pay")$("doClaim").click()});
+$("sheet").addEventListener("change",async e=>{const inp=e.target.closest("[data-slot]");if(!inp||!inp.files[0]||!cur)return;const id=cur.id;try{pPut(id+"-"+inp.dataset.slot,await shrink(inp.files[0]));render();if(cur&&cur.id===id)openSheet(id)}catch(err){}});
+let armed=false;
+$("reset").addEventListener("click",function(){if(!armed){armed=true;this.textContent="Tap again to wipe everything";setTimeout(()=>{armed=false;this.textContent="Reset all progress"},4000);return}st={};save();Object.keys(mem).forEach(pDel);armed=false;this.textContent="Reset all progress";render()});
+
+render();
+dbReady.then(pLoadAll).then(render);
+}
+</script>
+</body>
+</html>
